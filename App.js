@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
   TextInput,
   View
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getBudgetStatus, getMonthlySpent, sortNewestFirst, validateExpense } from './expenseUtils';
 
@@ -31,7 +31,7 @@ const COLORS = {
 };
 
 function money(value) {
-  return Number(value || 0).toLocaleString(undefined, {
+  return Number(value || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
@@ -115,7 +115,7 @@ export default function App() {
           <Text style={styles.expenseTitle} numberOfLines={1}>{item.title}</Text>
           <Text style={styles.expenseMeta}>{item.category} · {new Date(item.date).toLocaleDateString()}</Text>
         </View>
-        <Text style={styles.expenseAmount}>−${money(item.amount)}</Text>
+        <Text style={styles.expenseAmount}>−₹{money(item.amount)}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${item.title}`} onPress={() => deleteExpense(item)} style={styles.deleteButton}>
           <Text style={styles.deleteText}>×</Text>
         </Pressable>
@@ -124,30 +124,31 @@ export default function App() {
   }
 
   return (
+    <SafeAreaProvider>
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <View><Text style={styles.eyebrow}>YOUR MONEY, IN VIEW</Text><Text style={styles.heading}>Expenses</Text></View>
-            <View style={styles.headerMark}><Text style={styles.headerMarkText}>$</Text></View>
+            <View style={styles.headerMark}><Text style={styles.headerMarkText}>₹</Text></View>
           </View>
 
           <View style={styles.summaryCard}>
             <Text style={styles.cardLabel}>SPENT THIS MONTH</Text>
-            <Text style={styles.total}>${money(spent)}</Text>
+            <Text style={styles.total}>₹{money(spent)}</Text>
             <View style={styles.summaryDivider} />
             <View style={styles.summaryBottom}>
-              <View><Text style={styles.summaryLabel}>Monthly budget</Text><Text style={styles.summaryValue}>{budget ? `$${money(budget)}` : 'Not set'}</Text></View>
-              <View style={styles.alignRight}><Text style={styles.summaryLabel}>{overBudget ? 'Over budget' : 'Remaining'}</Text><Text style={[styles.summaryValue, overBudget && styles.overText]}>{budget ? `${overBudget ? '−' : ''}$${money(Math.abs(remaining))}` : '—'}</Text></View>
+              <View><Text style={styles.summaryLabel}>Monthly budget</Text><Text style={styles.summaryValue}>{budget ? `₹${money(budget)}` : 'Not set'}</Text></View>
+              <View style={styles.alignRight}><Text style={styles.summaryLabel}>{overBudget ? 'Over budget' : 'Remaining'}</Text><Text style={[styles.summaryValue, overBudget && styles.overText]}>{budget ? `${overBudget ? '−' : ''}₹${money(Math.abs(remaining))}` : '—'}</Text></View>
             </View>
           </View>
 
-          {overBudget && <View style={styles.warning}><Text style={styles.warningText}>You’re ${money(spent - budget)} over your monthly budget.</Text></View>}
+          {overBudget && <View style={styles.warning}><Text style={styles.warningText}>You’re ₹{money(spent - budget)} over your monthly budget.</Text></View>}
 
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Monthly budget</Text><Text style={styles.sectionHint}>Set a spending limit</Text></View>
           <View style={styles.budgetRow}>
-            <View style={styles.inputWrap}><Text style={styles.dollarSign}>$</Text><TextInput accessibilityLabel="Monthly budget" style={styles.budgetInput} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#a0a8b8" value={budgetInput} onChangeText={setBudgetInput} onSubmitEditing={saveBudget} /></View>
+            <View style={styles.inputWrap}><Text style={styles.dollarSign}>₹</Text><TextInput accessibilityLabel="Monthly budget" style={styles.budgetInput} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#a0a8b8" value={budgetInput} onChangeText={setBudgetInput} onSubmitEditing={saveBudget} /></View>
             <Pressable accessibilityRole="button" onPress={saveBudget} style={styles.smallButton}><Text style={styles.smallButtonText}>Save budget</Text></Pressable>
           </View>
 
@@ -155,7 +156,7 @@ export default function App() {
           <View style={styles.formCard}>
             <TextInput accessibilityLabel="Expense title" style={styles.textInput} placeholder="What did you spend on?" placeholderTextColor="#a0a8b8" value={title} onChangeText={setTitle} returnKeyType="next" />
             <View style={styles.formDivider} />
-            <View style={styles.amountRow}><View style={styles.amountWrap}><Text style={styles.dollarSign}>$</Text><TextInput accessibilityLabel="Expense amount" style={styles.amountInput} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#a0a8b8" value={amount} onChangeText={setAmount} onSubmitEditing={addExpense} /></View><Text style={styles.formNote}>Amount</Text></View>
+            <View style={styles.amountRow}><View style={styles.amountWrap}><Text style={styles.dollarSign}>₹</Text><TextInput accessibilityLabel="Expense amount" style={styles.amountInput} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#a0a8b8" value={amount} onChangeText={setAmount} onSubmitEditing={addExpense} /></View><Text style={styles.formNote}>Amount</Text></View>
             <Text style={styles.categoryLabel}>CATEGORY</Text>
             <View style={styles.categoryChips}>{CATEGORIES.map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.chip, category === item && styles.chipSelected]}><Text style={[styles.chipText, category === item && styles.chipTextSelected]}>{item}</Text></Pressable>)}</View>
             <Pressable accessibilityRole="button" onPress={addExpense} style={styles.addButton}><Text style={styles.addButtonText}>Add expense</Text></Pressable>
@@ -167,6 +168,7 @@ export default function App() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
   warning: { padding: 13, backgroundColor: '#fff0f1', borderRadius: 12, marginBottom: 16 },
   warningText: { color: COLORS.red, fontWeight: '600', fontSize: 13 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16, marginBottom: 11 },
-  sectionTitle: { color: COLORS.ink, fontWeight: '750', fontSize: 16 },
+  sectionTitle: { color: COLORS.ink, fontWeight: '700', fontSize: 16 },
   sectionHint: { color: COLORS.muted, fontSize: 12 },
   budgetRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   inputWrap: { flex: 1, height: 46, borderRadius: 12, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13 },
@@ -218,7 +220,7 @@ const styles = StyleSheet.create({
   categoryIcon: { width: 39, height: 39, backgroundColor: COLORS.pale, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginRight: 11 },
   categoryIconText: { color: COLORS.primary, fontSize: 15, fontWeight: '700' },
   expenseInfo: { flex: 1, marginRight: 8 },
-  expenseTitle: { color: COLORS.ink, fontSize: 13, fontWeight: '650' },
+  expenseTitle: { color: COLORS.ink, fontSize: 13, fontWeight: '600' },
   expenseMeta: { color: COLORS.muted, fontSize: 10, marginTop: 4 },
   expenseAmount: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
   deleteButton: { paddingHorizontal: 8, paddingVertical: 3, marginLeft: 3 },
