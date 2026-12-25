@@ -12,9 +12,9 @@ A small expense tracker built with JavaScript, React Native, and Expo. It stores
 ## What the code does
 
 - `App.js` contains the screen, form inputs, buttons, and app state. `useState` keeps the expense list, budget, form values, and loading flag. One `useEffect` reads saved data once. A second one saves only after that read finishes. This loading guard prevents startup state from replacing storage.
-- An expense has a title, positive amount, selected category, unique ID, and automatic ISO date. The list sorts by date, and its delete button removes the selected item.
-- `expenseUtils.js` holds small plain JavaScript functions for input validation, newest-first sorting, current-month totals, and budget status.
-- The summary calculates this month's spending, budget, remaining amount, and an over-budget warning. The empty state appears when there are no expenses.
+- An expense has a title, positive amount, selected category, unique ID, and automatic ISO date. The list sorts by date, and its edit and delete buttons change or remove an item. Editing keeps the expense's original date.
+- `expenseUtils.js` holds small plain JavaScript functions for input validation, newest-first sorting, current-month and category totals, expense editing, and budget status.
+- The summary calculates this month's spending by category, budget, remaining amount, and an over-budget warning. The empty state appears when there are no expenses.
 - `tests/expenseUtils.test.mjs` checks the app's core rules using Node's built-in test runner. There is no backend or additional UI library.
 
 ## Checks

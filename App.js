@@ -14,7 +14,14 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getBudgetStatus, getMonthlySpent, sortNewestFirst, validateExpense } from './expenseUtils';
+import {
+  getBudgetStatus,
+  getMonthlySpent,
+  getMonthlySpendingByCategory,
+  sortNewestFirst,
+  updateExpense,
+  validateExpense
+} from './expenseUtils';
 
 const STORAGE_KEY = '@expense-tracker/data-v1';
 const CATEGORIES = ['Food', 'Travel', 'Shopping', 'Bills', 'Other'];
@@ -43,6 +50,7 @@ export default function App() {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Food');
+  const [editingId, setEditingId] = useState(null);
   const [budgetInput, setBudgetInput] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -80,6 +88,7 @@ export default function App() {
   }, [expenses, budget, loaded, loadError]);
 
   const spent = getMonthlySpent(expenses);
+  const categorySpending = getMonthlySpendingByCategory(expenses, CATEGORIES);
   const { remaining, overBudget } = getBudgetStatus(spent, budget);
   const sortedExpenses = sortNewestFirst(expenses);
 
@@ -89,9 +98,29 @@ export default function App() {
     if (result.error === 'amount') {
       return Alert.alert('Enter a valid amount', 'Amount must be greater than zero.');
     }
-    setExpenses((current) => [{ id: `${Date.now()}-${Math.random()}`, ...result.expense, category, date: new Date().toISOString() }, ...current]);
+    if (editingId) {
+      setExpenses((current) => updateExpense(current, editingId, title, amount, category).expenses || current);
+      setEditingId(null);
+    } else {
+      setExpenses((current) => [{ id: `${Date.now()}-${Math.random()}`, ...result.expense, category, date: new Date().toISOString() }, ...current]);
+    }
     setTitle('');
     setAmount('');
+    setCategory('Food');
+  }
+
+  function startEditing(item) {
+    setEditingId(item.id);
+    setTitle(item.title);
+    setAmount(String(item.amount));
+    setCategory(item.category);
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setTitle('');
+    setAmount('');
+    setCategory('Food');
   }
 
   function saveBudget() {
@@ -116,6 +145,9 @@ export default function App() {
           <Text style={styles.expenseMeta}>{item.category} · {new Date(item.date).toLocaleDateString()}</Text>
         </View>
         <Text style={styles.expenseAmount}>−₹{money(item.amount)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.title}`} onPress={() => startEditing(item)} style={styles.editButton}>
+          <Text style={styles.editText}>Edit</Text>
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${item.title}`} onPress={() => deleteExpense(item)} style={styles.deleteButton}>
           <Text style={styles.deleteText}>×</Text>
         </Pressable>
@@ -146,20 +178,31 @@ export default function App() {
 
           {overBudget && <View style={styles.warning}><Text style={styles.warningText}>You’re ₹{money(spent - budget)} over your monthly budget.</Text></View>}
 
+          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>This month by category</Text></View>
+          <View style={styles.categorySummary}>
+            {CATEGORIES.map((item) => (
+              <View key={item} style={styles.categorySummaryRow}>
+                <Text style={styles.categorySummaryName}>{item}</Text>
+                <Text style={styles.categorySummaryAmount}>₹{money(categorySpending[item])}</Text>
+              </View>
+            ))}
+          </View>
+
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Monthly budget</Text><Text style={styles.sectionHint}>Set a spending limit</Text></View>
           <View style={styles.budgetRow}>
             <View style={styles.inputWrap}><Text style={styles.dollarSign}>₹</Text><TextInput accessibilityLabel="Monthly budget" style={styles.budgetInput} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#a0a8b8" value={budgetInput} onChangeText={setBudgetInput} onSubmitEditing={saveBudget} /></View>
             <Pressable accessibilityRole="button" onPress={saveBudget} style={styles.smallButton}><Text style={styles.smallButtonText}>Save budget</Text></Pressable>
           </View>
 
-          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Add expense</Text></View>
+          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{editingId ? 'Edit expense' : 'Add expense'}</Text></View>
           <View style={styles.formCard}>
             <TextInput accessibilityLabel="Expense title" style={styles.textInput} placeholder="What did you spend on?" placeholderTextColor="#a0a8b8" value={title} onChangeText={setTitle} returnKeyType="next" />
             <View style={styles.formDivider} />
             <View style={styles.amountRow}><View style={styles.amountWrap}><Text style={styles.dollarSign}>₹</Text><TextInput accessibilityLabel="Expense amount" style={styles.amountInput} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#a0a8b8" value={amount} onChangeText={setAmount} onSubmitEditing={addExpense} /></View><Text style={styles.formNote}>Amount</Text></View>
             <Text style={styles.categoryLabel}>CATEGORY</Text>
             <View style={styles.categoryChips}>{CATEGORIES.map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.chip, category === item && styles.chipSelected]}><Text style={[styles.chipText, category === item && styles.chipTextSelected]}>{item}</Text></Pressable>)}</View>
-            <Pressable accessibilityRole="button" onPress={addExpense} style={styles.addButton}><Text style={styles.addButtonText}>Add expense</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={addExpense} style={styles.addButton}><Text style={styles.addButtonText}>{editingId ? 'Save changes' : 'Add expense'}</Text></Pressable>
+            {editingId && <Pressable accessibilityRole="button" onPress={cancelEditing} style={styles.cancelButton}><Text style={styles.cancelText}>Cancel editing</Text></Pressable>}
           </View>
 
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Recent expenses</Text><Text style={styles.sectionHint}>{expenses.length} {expenses.length === 1 ? 'item' : 'items'}</Text></View>
@@ -223,9 +266,17 @@ const styles = StyleSheet.create({
   expenseTitle: { color: COLORS.ink, fontSize: 13, fontWeight: '600' },
   expenseMeta: { color: COLORS.muted, fontSize: 10, marginTop: 4 },
   expenseAmount: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
+  editButton: { paddingHorizontal: 7, paddingVertical: 5, marginLeft: 2 },
+  editText: { color: COLORS.primary, fontSize: 11, fontWeight: '700' },
   deleteButton: { paddingHorizontal: 8, paddingVertical: 3, marginLeft: 3 },
   deleteText: { color: '#9299a8', fontSize: 20 },
   listDivider: { height: 1, backgroundColor: COLORS.line, marginLeft: 50 },
+  categorySummary: { backgroundColor: COLORS.white, borderRadius: 15, paddingHorizontal: 15, borderWidth: 1, borderColor: COLORS.line },
+  categorySummaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 11 },
+  categorySummaryName: { color: COLORS.muted, fontSize: 12 },
+  categorySummaryAmount: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
+  cancelButton: { alignItems: 'center', paddingVertical: 12 },
+  cancelText: { color: COLORS.muted, fontSize: 12, fontWeight: '600' },
   emptyState: { alignItems: 'center', paddingVertical: 27, paddingHorizontal: 15, backgroundColor: COLORS.white, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line },
   emptyIcon: { height: 42, width: 42, borderRadius: 14, backgroundColor: COLORS.pale, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   emptyIconText: { color: COLORS.primary, fontSize: 24 },
